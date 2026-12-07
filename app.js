@@ -414,6 +414,35 @@
     nextButton?.focus({ preventScroll: true });
   }
 
+  function deleteLot(crop, lot) {
+    if (isReadOnlyMode()) {
+      showToast("Este link es solo de consulta.");
+      return;
+    }
+    crop = cleanUpper(crop);
+    lot = cleanUpper(lot);
+    const key = lotArchiveKey(crop, lot);
+    const matchesLot = (row) => lotArchiveKey(row.cultivo, row.lote) === key;
+    if (!crop || !lot || !allRows().some(matchesLot)) return;
+    const sections = ["cultivos", ...transactionSections, "manoObra"];
+    const counts = sections.map((section) => `${sectionConfig[section].title}: ${sectionRows(section).filter(matchesLot).length}`).join("\n");
+    if (!confirm(`¿Borrar la parcela "${lot}" del cultivo "${crop}"?\n\nSe eliminarán definitivamente sus registros:\n${counts}\n\nEsta acción no se puede deshacer. Si quieres conservar el historial, utiliza Archivar.`)) return;
+
+    const editedRow = editing ? sectionRows(editing.section).find((row) => row.id === editing.id) : null;
+    sections.forEach((section) => {
+      state[section] = sectionRows(section).filter((row) => !matchesLot(row));
+    });
+    state.settings.parcelasArchivadas = state.settings.parcelasArchivadas.filter((scope) => !matchesLot(scope));
+    if (activeCrop === crop && activeLot === lot) {
+      activeLot = "TODOS";
+      localStorage.setItem(ACTIVE_LOT_KEY, activeLot);
+    }
+    if (editedRow && matchesLot(editedRow)) clearForms();
+    els.pdfReport.innerHTML = "";
+    saveState(`Parcela ${lot} de ${crop} eliminada con sus registros.`);
+    els.toggleArchivedLots.focus({ preventScroll: true });
+  }
+
   function normalizeTransactionRows(rows) {
     return Array.isArray(rows)
       ? rows.map((row) => ({
@@ -824,7 +853,10 @@
             <div><dt>Utilidad</dt><dd class="${cls}">${money(t.profit)}</dd></div>
           </dl>
         </button>
-        <button class="crop-archive-btn" type="button" data-crop="${htmlEscape(scope.cultivo)}" data-lot="${htmlEscape(scope.lote)}" data-lot-action="${action}" aria-label="${label} parcela ${htmlEscape(scope.lote)} de ${htmlEscape(scope.cultivo)}" ${isReadOnlyMode() ? "disabled" : ""}>${label}</button>
+        <div class="lot-card-actions">
+          <button class="crop-archive-btn" type="button" data-crop="${htmlEscape(scope.cultivo)}" data-lot="${htmlEscape(scope.lote)}" data-lot-action="${action}" aria-label="${label} parcela ${htmlEscape(scope.lote)} de ${htmlEscape(scope.cultivo)}" ${isReadOnlyMode() ? "disabled" : ""}>${label}</button>
+          <button class="danger-btn" type="button" data-crop="${htmlEscape(scope.cultivo)}" data-lot="${htmlEscape(scope.lote)}" data-lot-action="delete" aria-label="Borrar parcela ${htmlEscape(scope.lote)} de ${htmlEscape(scope.cultivo)}" ${isReadOnlyMode() ? "disabled" : ""}>Borrar</button>
+        </div>
       </article>
     `;
   }
@@ -2211,8 +2243,10 @@
       const handleLotClick = (event) => {
         const card = event.target.closest("[data-crop][data-lot]");
         if (!card) return;
-        if (card.dataset.lotAction) {
-          setLotArchived(card.dataset.crop, card.dataset.lot, card.dataset.lotAction === "archive");
+        const action = card.dataset.lotAction;
+        if (action) {
+          if (action === "delete") deleteLot(card.dataset.crop, card.dataset.lot);
+          else if (action === "archive" || action === "restore") setLotArchived(card.dataset.crop, card.dataset.lot, action === "archive");
           return;
         }
         setActiveScope(card.dataset.crop, card.dataset.lot);

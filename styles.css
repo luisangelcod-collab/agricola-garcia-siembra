@@ -621,6 +621,27 @@ body.dark-mode .bar-track {
   opacity: 0.55;
 }
 
+.lot-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lot-card-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+body.dark-mode .lot-card-actions .danger-btn {
+  color: #ffd0c6;
+  background: #402521;
+}
+
+body.dark-mode .lot-card-actions .danger-btn:hover {
+  background: #573029;
+}
+
 .crop-empty-message {
   grid-column: 1 / -1;
   padding: 10px;
