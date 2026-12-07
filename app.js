@@ -75,6 +75,7 @@
   };
 
   const transactionSections = ["ingresos", "inversiones", "maquinaria"];
+  const partnerPdfCrops = ["CEBOLLA", "TOMATE"];
 
   const els = {
     month: document.querySelector("#month-input"),
@@ -1910,16 +1911,8 @@
     `;
   }
 
-  function renderVisualPdfReport(scopes) {
-    const selectedLotKeys = new Set(scopes.map((scope) => lotArchiveKey(scope.cultivo, scope.lote)));
-    const scopeLabel = scopes.map((scope) => `${scope.cultivo} | Parcela ${scope.lote}`).join("; ");
-    const t = scopes.reduce((combined, scope) => {
-      const entry = totals(scope.cultivo, scope.lote);
-      Object.keys(entry).forEach((key) => {
-        combined[key] = (combined[key] || 0) + entry[key];
-      });
-      return combined;
-    }, {});
+  function renderVisualPdfReport(crop) {
+    const t = totals(crop);
     const period = `${displayDate(state.settings.fechaInicio)} - ${displayDate(state.settings.fechaFin)}`;
     const resultLabel = t.profit >= 0 ? "Ganancia" : "Perdida";
     const resultClass = t.profit >= 0 ? "result-positive" : "result-negative";
@@ -1930,9 +1923,9 @@
         <section class="partner-hero">
           <div>
             <p class="report-kicker">Agrícola García | Formato visual para socios</p>
-            <h1>Resultado de siembra y cosechas: ${htmlEscape(scopeLabel)}</h1>
+            <h1>Resultado del cultivo de ${htmlEscape(crop)}</h1>
             <p class="report-period">${htmlEscape(state.settings.mes || "")} | ${htmlEscape(period)}</p>
-            <p class="report-period">Solo registros de las parcelas seleccionadas. No incluye registros sin parcela ni el ingreso extra general.</p>
+            <p class="report-period">Incluye todas las parcelas del cultivo, también las archivadas, y sus registros sin parcela.</p>
           </div>
           <div class="partner-result ${resultClass}">
             <span>${resultLabel}</span>
@@ -1957,15 +1950,14 @@
             <h2>Lectura rapida</h2>
             <dl class="partner-list">
               <div><dt>Ingreso por cosecha</dt><dd>${money(t.harvestIncome)}</dd></div>
-              <div><dt>Ingreso extra / anticipo</dt><dd>${money(t.incomeExtra)}</dd></div>
               <div><dt>Pendiente por cobrar</dt><dd>${money(t.unpaidIncome)}</dd></div>
               <div><dt>Pendiente por pagar</dt><dd>${money(t.unpaidCosts)}</dd></div>
             </dl>
           </div>
         </section>
 
-        ${visualCropPlanOverview(selectedLotKeys)}
-        ${visualCropOverview(scopes)}
+        ${visualCropPlanOverview(crop)}
+        ${visualCropOverview(crop)}
       </article>
     `;
   }
@@ -1996,41 +1988,34 @@
     `;
   }
 
-  function visualCropOverview(scopes) {
-    if (!scopes.length) return "";
+  function visualCropOverview(crop) {
+    const t = totals(crop);
+    const margin = t.totalIncome ? (t.profit / t.totalIncome) * 100 : 0;
+    const cls = t.profit >= 0 ? "crop-profit" : "crop-loss";
     return `
       <section class="partner-crops">
-        <h2>Resultado por parcela</h2>
+        <h2>Resultado del cultivo</h2>
         <div>
-          ${scopes
-            .map((scope) => {
-              const t = totals(scope.cultivo, scope.lote);
-              const margin = t.totalIncome ? (t.profit / t.totalIncome) * 100 : 0;
-              const cls = t.profit >= 0 ? "crop-profit" : "crop-loss";
-              return `
-                <article>
-                  <span>${htmlEscape(scope.cultivo)} | ${htmlEscape(scope.lote)}</span>
-                  <strong class="${cls}">${money(t.profit)}</strong>
-                  <dl>
-                    <div><dt>Ingreso</dt><dd>${money(t.totalIncome)}</dd></div>
-                    <div><dt>Costo</dt><dd>${money(t.totalCosts)}</dd></div>
-                    <div><dt>Margen</dt><dd>${margin.toFixed(1)}%</dd></div>
-                  </dl>
-                </article>
-              `;
-            })
-            .join("")}
+          <article>
+            <span>${htmlEscape(crop)}</span>
+            <strong class="${cls}">${money(t.profit)}</strong>
+            <dl>
+              <div><dt>Ingreso</dt><dd>${money(t.totalIncome)}</dd></div>
+              <div><dt>Costo</dt><dd>${money(t.totalCosts)}</dd></div>
+              <div><dt>Margen</dt><dd>${margin.toFixed(1)}%</dd></div>
+            </dl>
+          </article>
         </div>
       </section>
     `;
   }
 
-  function visualCropPlanOverview(selectedLotKeys) {
-    const rows = (state.cultivos || []).filter((row) => selectedLotKeys.has(lotArchiveKey(row.cultivo, row.lote)));
+  function visualCropPlanOverview(crop) {
+    const rows = filterByScope(state.cultivos || [], crop, "");
     if (!rows.length) return "";
     return `
       <section class="partner-crops partner-plans">
-        <h2>Parcelas incluidas en el reporte</h2>
+        <h2>Ficha del cultivo de ${htmlEscape(crop)}</h2>
         <div>
           ${rows
             .map(
@@ -2063,55 +2048,50 @@
   }
 
   function updatePartnerPdfSelection() {
-    const count = els.partnerPdfOptions.querySelectorAll('input[name="partner-pdf-lot"]:checked').length;
-    els.partnerPdfGenerate.disabled = count === 0;
-    els.partnerPdfCount.textContent = `${count} ${count === 1 ? "parcela seleccionada" : "parcelas seleccionadas"}`;
+    const crop = els.partnerPdfOptions.querySelector('input[name="partner-pdf-crop"]:checked')?.value || "";
+    const valid = partnerPdfCrops.includes(crop) && allCrops().includes(crop);
+    els.partnerPdfGenerate.disabled = !valid;
+    els.partnerPdfCount.textContent = valid ? `Cultivo seleccionado: ${crop}` : "Elige CEBOLLA o TOMATE";
   }
 
-  function renderPartnerPdfOptions(selectedLotKeys) {
-    const scopes = lotScopes();
-    els.partnerPdfOptions.innerHTML = scopes.map((scope) => {
-      const key = lotArchiveKey(scope.cultivo, scope.lote);
-      const status = [];
-      if (isArchivedCrop(scope.cultivo)) status.push("Cultivo archivado");
-      if (isArchivedLot(scope.cultivo, scope.lote)) status.push("Parcela archivada");
+  function renderPartnerPdfOptions(selectedCrop = "") {
+    const availableCrops = new Set(allCrops());
+    els.partnerPdfOptions.innerHTML = partnerPdfCrops.map((crop) => {
+      const available = availableCrops.has(crop);
+      const t = totals(crop);
       return `
         <label class="partner-pdf-option">
-          <input type="checkbox" name="partner-pdf-lot" value="${htmlEscape(key)}" ${selectedLotKeys.has(key) ? "checked" : ""} />
+          <input type="radio" name="partner-pdf-crop" value="${crop}" ${available && selectedCrop === crop ? "checked" : ""} ${available ? "" : "disabled"} />
           <span>
-            <strong>${htmlEscape(scope.lote)}</strong>
-            <small>Cultivo: ${htmlEscape(scope.cultivo)}${status.length ? ` · ${status.join(" · ")}` : ""}</small>
+            <strong>Cultivo de ${crop}</strong>
+            <small>${available ? `Ingresos: ${money(t.totalIncome)} · Costos: ${money(t.totalCosts)}` : "Sin registros disponibles"}</small>
+            ${available && isArchivedCrop(crop) ? "<small>Cultivo archivado</small>" : ""}
           </span>
         </label>
       `;
-    }).join("") || '<p>No hay parcelas registradas. Asigna una parcela a tus registros antes de generar este reporte.</p>';
+    }).join("");
     updatePartnerPdfSelection();
   }
 
   function openPartnerPdfDialog() {
-    const selectedLotKeys = new Set();
-    if (currentScopeCrop() && currentScopeLot()) {
-      selectedLotKeys.add(lotArchiveKey(currentScopeCrop(), currentScopeLot()));
-    }
     els.partnerPdfError.hidden = true;
     els.partnerPdfError.textContent = "";
-    renderPartnerPdfOptions(selectedLotKeys);
+    renderPartnerPdfOptions(partnerPdfCrops.includes(activeCrop) ? activeCrop : "");
     if (!els.partnerPdfDialog.open) els.partnerPdfDialog.showModal();
   }
 
   function printVisualReport(event) {
     event.preventDefault();
-    const selectedLotKeys = new Set([...els.partnerPdfOptions.querySelectorAll('input[name="partner-pdf-lot"]:checked')].map((input) => input.value));
-    if (!selectedLotKeys.size) return;
-    const scopes = lotScopes().filter((scope) => selectedLotKeys.has(lotArchiveKey(scope.cultivo, scope.lote)));
-    if (scopes.length !== selectedLotKeys.size) {
-      renderPartnerPdfOptions(selectedLotKeys);
-      els.partnerPdfError.textContent = "Las parcelas disponibles cambiaron. Revisa la lista y confirma de nuevo tu selección.";
+    const crop = els.partnerPdfOptions.querySelector('input[name="partner-pdf-crop"]:checked')?.value || "";
+    if (!partnerPdfCrops.includes(crop)) return;
+    if (!allCrops().includes(crop)) {
+      renderPartnerPdfOptions();
+      els.partnerPdfError.textContent = "El cultivo seleccionado ya no tiene registros. Revisa las opciones y elige de nuevo.";
       els.partnerPdfError.hidden = false;
       return;
     }
     els.partnerPdfDialog.close();
-    renderVisualPdfReport(scopes);
+    renderVisualPdfReport(crop);
     document.body.classList.add("printing-report", "visual-report-mode");
     window.print();
   }

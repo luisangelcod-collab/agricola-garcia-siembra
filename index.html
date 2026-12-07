@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Agrícola García - Control de siembra y cosechas</title>
-    <link rel="stylesheet" href="styles.css?v=20261207-delete-parcels" />
+    <link rel="stylesheet" href="styles.css?v=20261207-partner-crops" />
   </head>
   <body>
     <main class="app-shell">
@@ -353,7 +353,7 @@
               <input id="import-json-input" type="file" accept="application/json" />
             </label>
             <button id="print-btn" type="button" title="Genera el PDF del cultivo y parcela seleccionados arriba.">Generar PDF</button>
-            <button id="visual-pdf-btn" class="visual-btn" type="button" title="Elige las parcelas que incluirá el reporte para socios.">PDF socios</button>
+            <button id="visual-pdf-btn" class="visual-btn" type="button" title="Elige CEBOLLA o TOMATE para generar el reporte completo del cultivo.">PDF socios</button>
             <button id="restore-seed-btn" class="danger-btn" type="button">Restaurar ejemplo</button>
           </div>
         </aside>
@@ -415,14 +415,14 @@
 
     <dialog id="partner-pdf-dialog" class="partner-pdf-dialog" aria-labelledby="partner-pdf-title" aria-describedby="partner-pdf-help partner-pdf-scope-note">
       <form id="partner-pdf-form">
-        <h2 id="partner-pdf-title">Elige las parcelas del PDF socios</h2>
-        <p id="partner-pdf-help">Marca una o varias parcelas. Cada opción indica su cultivo para distinguir parcelas con el mismo nombre.</p>
-        <p id="partner-pdf-scope-note">El reporte incluirá solo los ingresos y gastos asignados a tu selección. Los registros sin parcela y el ingreso extra general quedan fuera.</p>
+        <h2 id="partner-pdf-title">Elige el cultivo del PDF socios</h2>
+        <p id="partner-pdf-help">Genera un reporte de CEBOLLA o de TOMATE, por separado.</p>
+        <p id="partner-pdf-scope-note">Se incluyen todas las parcelas del cultivo elegido y sus registros sin parcela, aunque tengas una parcela filtrada en la página. Los totales coinciden con su tarjeta de resumen.</p>
         <fieldset class="partner-pdf-fieldset">
-          <legend>Parcelas disponibles</legend>
+          <legend>Cultivos del reporte</legend>
           <div id="partner-pdf-options" class="partner-pdf-options"></div>
         </fieldset>
-        <p id="partner-pdf-selection-count" class="partner-pdf-selection-count" role="status" aria-live="polite">0 parcelas seleccionadas</p>
+        <p id="partner-pdf-selection-count" class="partner-pdf-selection-count" role="status" aria-live="polite">Elige CEBOLLA o TOMATE</p>
         <p id="partner-pdf-error" class="partner-pdf-error" role="alert" hidden></p>
         <div class="partner-pdf-actions">
           <button id="partner-pdf-cancel" class="ghost-btn" type="button" autofocus>Cancelar</button>
@@ -490,6 +490,6 @@
     <script src="firebase-config.js"></script>
     <script src="cloud-config.js"></script>
     <script src="seed-data.js"></script>
-    <script src="app.js?v=20261207-delete-parcels"></script>
+    <script src="app.js?v=20261207-partner-crops"></script>
   </body>
 </html>
