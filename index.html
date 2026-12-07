@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Agrícola García - Control de siembra y cosechas</title>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=20261207-archive" />
   </head>
   <body>
     <main class="app-shell">
@@ -113,7 +113,16 @@
         </div>
       </section>
 
+      <section class="crop-archive-toolbar" aria-label="Archivo de cultivos">
+        <p>Archiva cultivos para ocultar sus tarjetas sin borrar registros ni cambiar los totales históricos.</p>
+        <button id="toggle-archived-crops" type="button" aria-expanded="false" aria-controls="archived-crops">Archivados (0)</button>
+      </section>
       <section class="crop-grid" id="crop-summary" aria-label="Resumen por cultivo"></section>
+      <section id="archived-crops" class="archived-crops" aria-labelledby="archived-crops-title" hidden>
+        <h2 id="archived-crops-title">Cultivos archivados</h2>
+        <p>Selecciona una tarjeta para analizar su historial o restaura el cultivo para volver a mostrarlo.</p>
+        <div class="crop-grid" id="archived-crop-summary"></div>
+      </section>
       <section class="lot-grid" id="lot-summary" aria-label="Resumen por parcela"></section>
 
       <nav class="section-tabs" aria-label="Secciones del reporte">
@@ -454,6 +463,6 @@
     <script src="firebase-config.js"></script>
     <script src="cloud-config.js"></script>
     <script src="seed-data.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=20261207-archive"></script>
   </body>
 </html>

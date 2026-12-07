@@ -564,6 +564,68 @@ body.dark-mode .bar-track {
   background: var(--aubergine);
 }
 
+.crop-archive-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.crop-archive-toolbar p,
+.archived-crops > p,
+.crop-empty-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.crop-archive-toolbar p {
+  flex: 1 1 260px;
+}
+
+.archived-crops {
+  margin-top: 16px;
+  padding: 14px;
+  background: var(--surface-soft);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.archived-crops h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.crop-card-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.crop-card-wrapper .crop-card {
+  flex: 1;
+}
+
+.crop-card-wrapper .crop-archive-btn {
+  align-self: flex-end;
+  border: 1px solid var(--line-strong);
+}
+
+.crop-archive-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.crop-empty-message {
+  grid-column: 1 / -1;
+  padding: 10px;
+}
+
 .crop-grid,
 .lot-grid {
   display: grid;
@@ -1577,6 +1639,8 @@ body.dark-mode tfoot td {
   .section-tabs,
   .filters,
   .panel-actions,
+  .crop-archive-toolbar,
+  .archived-crops,
   .crop-grid,
   .lot-grid,
   .insight-band,

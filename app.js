@@ -99,6 +99,9 @@
     barMachinery: document.querySelector("#bar-external"),
     barLabor: document.querySelector("#bar-salaries"),
     cropSummary: document.querySelector("#crop-summary"),
+    toggleArchivedCrops: document.querySelector("#toggle-archived-crops"),
+    archivedCrops: document.querySelector("#archived-crops"),
+    archivedCropSummary: document.querySelector("#archived-crop-summary"),
     lotSummary: document.querySelector("#lot-summary"),
     tabs: document.querySelectorAll(".section-tab"),
     formTitle: document.querySelector("#form-title"),
@@ -238,6 +241,7 @@
         ...base.settings,
         ...settings,
         ingresoExtra: toNumber(settings.ingresoExtra ?? settings.ventas ?? base.settings?.ingresoExtra),
+        cultivosArchivados: normalizeArchivedCrops(settings.cultivosArchivados),
       },
       cultivos: normalizeCropPlanRows(input.cultivos || base.cultivos || []),
       ingresos: normalizeTransactionRows(input.ingresos || base.ingresos || []),
@@ -306,6 +310,40 @@
           estado: cleanUpper(row.estado || "PLANEADO"),
         }))
       : [];
+  }
+
+  function normalizeArchivedCrops(crops) {
+    return Array.isArray(crops)
+      ? [...new Set(crops.filter((crop) => typeof crop === "string").map(cleanUpper).filter(Boolean))]
+      : [];
+  }
+
+  function isArchivedCrop(crop) {
+    return state.settings.cultivosArchivados.includes(cleanUpper(crop));
+  }
+
+  function setCropArchived(crop, archived) {
+    if (isReadOnlyMode()) {
+      showToast("Este link es solo de consulta.");
+      return;
+    }
+    crop = cleanUpper(crop);
+    if (!allCrops().includes(crop)) return;
+    const crops = new Set(state.settings.cultivosArchivados);
+    if (archived) crops.add(crop);
+    else crops.delete(crop);
+    state.settings.cultivosArchivados = [...crops];
+    if (archived && activeCrop === crop) {
+      activeCrop = "TODOS";
+      activeLot = "TODOS";
+      localStorage.setItem(ACTIVE_CROP_KEY, activeCrop);
+      localStorage.setItem(ACTIVE_LOT_KEY, activeLot);
+    }
+    saveState(archived ? `${crop} archivado. Puedes consultarlo en Archivados.` : `${crop} restaurado.`);
+    const nextButton = archived
+      ? els.toggleArchivedCrops
+      : [...els.cropSummary.querySelectorAll("button[data-crop]")].find((button) => button.dataset.crop === crop);
+    nextButton?.focus({ preventScroll: true });
   }
 
   function normalizeTransactionRows(rows) {
@@ -649,36 +687,44 @@
 
   function renderCropSummary() {
     const crops = allCrops().filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
-    if (!crops.length) {
-      els.cropSummary.innerHTML = "";
-      return;
-    }
-    els.cropSummary.innerHTML = crops
-      .map((crop) => {
-        const t = totals(crop);
-        const cls = t.profit < 0 ? "is-loss" : "is-profit";
-        const activeClass = activeCrop === crop && activeLot === "TODOS" ? " active-crop-card" : "";
-        return `
-          <button class="crop-card${activeClass}" type="button" data-crop="${htmlEscape(crop)}" aria-label="Ver analitico de ${htmlEscape(crop)}">
-            <div>
-              <span>Cultivo</span>
-              <strong>${htmlEscape(crop)}</strong>
-            </div>
-            <dl>
-              <div><dt>Ingresos</dt><dd>${money(t.totalIncome)}</dd></div>
-              <div><dt>Costos</dt><dd>${money(t.totalCosts)}</dd></div>
-              <div><dt>Utilidad</dt><dd class="${cls}">${money(t.profit)}</dd></div>
-            </dl>
-          </button>
-        `;
-      })
-      .join("");
+    const activeCrops = crops.filter((crop) => !isArchivedCrop(crop));
+    const archivedCrops = crops.filter(isArchivedCrop);
+    els.toggleArchivedCrops.textContent = `Archivados (${archivedCrops.length})`;
+    els.cropSummary.innerHTML = activeCrops.map(renderCropCard).join("") ||
+      '<p class="crop-empty-message">No hay cultivos activos. Puedes consultar y restaurar tus cultivos en Archivados.</p>';
+    els.archivedCropSummary.innerHTML = archivedCrops.map(renderCropCard).join("") ||
+      '<p class="crop-empty-message">No hay cultivos archivados.</p>';
+  }
+
+  function renderCropCard(crop) {
+    const t = totals(crop);
+    const cls = t.profit < 0 ? "is-loss" : "is-profit";
+    const activeClass = activeCrop === crop && activeLot === "TODOS" ? " active-crop-card" : "";
+    const archived = isArchivedCrop(crop);
+    const action = archived ? "restore" : "archive";
+    const label = archived ? "Restaurar" : "Archivar";
+    return `
+      <article class="crop-card-wrapper">
+        <button class="crop-card${activeClass}" type="button" data-crop="${htmlEscape(crop)}" aria-label="Ver analitico de ${htmlEscape(crop)}">
+          <div>
+            <span>${archived ? "Archivado" : "Cultivo"}</span>
+            <strong>${htmlEscape(crop)}</strong>
+          </div>
+          <dl>
+            <div><dt>Ingresos</dt><dd>${money(t.totalIncome)}</dd></div>
+            <div><dt>Costos</dt><dd>${money(t.totalCosts)}</dd></div>
+            <div><dt>Utilidad</dt><dd class="${cls}">${money(t.profit)}</dd></div>
+          </dl>
+        </button>
+        <button class="crop-archive-btn" type="button" data-crop="${htmlEscape(crop)}" data-crop-action="${action}" aria-label="${label} cultivo ${htmlEscape(crop)}" ${isReadOnlyMode() ? "disabled" : ""}>${label}</button>
+      </article>
+    `;
   }
 
   function renderLotSummary() {
     if (!els.lotSummary) return;
     const crop = currentScopeCrop();
-    const lots = lotScopes(crop);
+    const lots = lotScopes(crop).filter((scope) => crop || !isArchivedCrop(scope.cultivo));
     if (!lots.length) {
       els.lotSummary.innerHTML = "";
       return;
@@ -766,7 +812,7 @@
     const selected = activeCrop || els.cropFilter.value || "TODOS";
     const crops = allCrops().filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
     els.cropFilter.innerHTML = `<option value="TODOS">Todos</option>${crops
-      .map((crop) => `<option value="${htmlEscape(crop)}">${htmlEscape(crop)}</option>`)
+      .map((crop) => `<option value="${htmlEscape(crop)}">${htmlEscape(crop)}${isArchivedCrop(crop) ? " (archivado)" : ""}</option>`)
       .join("")}`;
     els.cropFilter.value = selected === "TODOS" || crops.includes(selected) ? selected : "TODOS";
   }
@@ -789,10 +835,10 @@
       localStorage.setItem(ACTIVE_CROP_KEY, activeCrop);
     }
     els.globalCropFilter.innerHTML = `<option value="TODOS">Todos los cultivos</option>${crops
-      .map((crop) => `<option value="${htmlEscape(crop)}">${htmlEscape(crop)}</option>`)
+      .map((crop) => `<option value="${htmlEscape(crop)}">${htmlEscape(crop)}${isArchivedCrop(crop) ? " (archivado)" : ""}</option>`)
       .join("")}`;
     els.globalCropFilter.value = activeCrop;
-    els.cropScopeLabel.textContent = activeCrop === "TODOS" ? "Todos los cultivos" : activeCrop;
+    els.cropScopeLabel.textContent = activeCrop === "TODOS" ? "Todos los cultivos" : `${activeCrop}${isArchivedCrop(activeCrop) ? " (archivado)" : ""}`;
   }
 
   function renderGlobalLotFilter() {
@@ -1935,6 +1981,10 @@
 
   function mergeIncomingState(currentState, incoming) {
     const next = normalizeState(currentState);
+    next.settings.cultivosArchivados = normalizeArchivedCrops([
+      ...next.settings.cultivosArchivados,
+      ...normalizeArchivedCrops(incoming.settings?.cultivosArchivados),
+    ]);
     mergeRows(next.cultivos, normalizeCropPlanRows(incoming.cultivos || []));
     mergeRows(next.ingresos, normalizeTransactionRows(incoming.ingresos || []));
     mergeRows(next.inversiones, normalizeTransactionRows(incoming.inversiones || []));
@@ -2012,10 +2062,21 @@
     if (els.globalLotFilter) {
       els.globalLotFilter.addEventListener("change", () => setActiveLot(els.globalLotFilter.value));
     }
-    els.cropSummary.addEventListener("click", (event) => {
+    const handleCropClick = (event) => {
       const card = event.target.closest("[data-crop]");
       if (!card) return;
+      if (card.dataset.cropAction) {
+        setCropArchived(card.dataset.crop, card.dataset.cropAction === "archive");
+        return;
+      }
       setActiveCrop(card.dataset.crop, true);
+    };
+    els.cropSummary.addEventListener("click", handleCropClick);
+    els.archivedCropSummary.addEventListener("click", handleCropClick);
+    els.toggleArchivedCrops.addEventListener("click", () => {
+      const expanded = els.toggleArchivedCrops.getAttribute("aria-expanded") !== "true";
+      els.toggleArchivedCrops.setAttribute("aria-expanded", String(expanded));
+      els.archivedCrops.hidden = !expanded;
     });
     if (els.lotSummary) {
       els.lotSummary.addEventListener("click", (event) => {
