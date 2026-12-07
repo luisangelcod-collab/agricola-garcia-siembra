@@ -166,6 +166,13 @@
     importJson: document.querySelector("#import-json-input"),
     print: document.querySelector("#print-btn"),
     visualPdf: document.querySelector("#visual-pdf-btn"),
+    partnerPdfDialog: document.querySelector("#partner-pdf-dialog"),
+    partnerPdfForm: document.querySelector("#partner-pdf-form"),
+    partnerPdfOptions: document.querySelector("#partner-pdf-options"),
+    partnerPdfCount: document.querySelector("#partner-pdf-selection-count"),
+    partnerPdfError: document.querySelector("#partner-pdf-error"),
+    partnerPdfCancel: document.querySelector("#partner-pdf-cancel"),
+    partnerPdfGenerate: document.querySelector("#partner-pdf-generate"),
     restoreSeed: document.querySelector("#restore-seed-btn"),
     themeToggle: document.querySelector("#theme-toggle"),
     sectionTitle: document.querySelector("#section-title"),
@@ -1871,11 +1878,16 @@
     `;
   }
 
-  function renderVisualPdfReport() {
-    const scopeCrop = currentScopeCrop();
-    const scopeLot = currentScopeLot();
-    const scopeLabel = pdfScopeLabel(scopeCrop, scopeLot);
-    const t = totals(scopeCrop, scopeLot);
+  function renderVisualPdfReport(scopes) {
+    const selectedLotKeys = new Set(scopes.map((scope) => lotArchiveKey(scope.cultivo, scope.lote)));
+    const scopeLabel = scopes.map((scope) => `${scope.cultivo} | Parcela ${scope.lote}`).join("; ");
+    const t = scopes.reduce((combined, scope) => {
+      const entry = totals(scope.cultivo, scope.lote);
+      Object.keys(entry).forEach((key) => {
+        combined[key] = (combined[key] || 0) + entry[key];
+      });
+      return combined;
+    }, {});
     const period = `${displayDate(state.settings.fechaInicio)} - ${displayDate(state.settings.fechaFin)}`;
     const resultLabel = t.profit >= 0 ? "Ganancia" : "Perdida";
     const resultClass = t.profit >= 0 ? "result-positive" : "result-negative";
@@ -1888,6 +1900,7 @@
             <p class="report-kicker">Agrícola García | Formato visual para socios</p>
             <h1>Resultado de siembra y cosechas: ${htmlEscape(scopeLabel)}</h1>
             <p class="report-period">${htmlEscape(state.settings.mes || "")} | ${htmlEscape(period)}</p>
+            <p class="report-period">Solo registros de las parcelas seleccionadas. No incluye registros sin parcela ni el ingreso extra general.</p>
           </div>
           <div class="partner-result ${resultClass}">
             <span>${resultLabel}</span>
@@ -1919,8 +1932,8 @@
           </div>
         </section>
 
-        ${visualCropPlanOverview(scopeCrop, scopeLot)}
-        ${visualCropOverview(scopeCrop, scopeLot)}
+        ${visualCropPlanOverview(selectedLotKeys)}
+        ${visualCropOverview(scopes)}
       </article>
     `;
   }
@@ -1951,17 +1964,11 @@
     `;
   }
 
-  function visualCropOverview(scopeCrop = "", scopeLot = "") {
-    const scopes = scopeLot
-      ? lotScopes(scopeCrop).filter((scope) => scope.lote === scopeLot)
-      : scopeCrop
-      ? [{ cultivo: scopeCrop, lote: "" }]
-      : allCrops().filter(Boolean).sort((a, b) => a.localeCompare(b, "es")).map((crop) => ({ cultivo: crop, lote: "" }));
+  function visualCropOverview(scopes) {
     if (!scopes.length) return "";
-    const includesLot = scopes.some((scope) => scope.lote);
     return `
       <section class="partner-crops">
-        <h2>${includesLot ? "Resultado por lote" : "Resultado por cultivo"}</h2>
+        <h2>Resultado por parcela</h2>
         <div>
           ${scopes
             .map((scope) => {
@@ -1970,7 +1977,7 @@
               const cls = t.profit >= 0 ? "crop-profit" : "crop-loss";
               return `
                 <article>
-                  <span>${htmlEscape(scope.cultivo)}${scope.lote ? ` | ${htmlEscape(scope.lote)}` : ""}</span>
+                  <span>${htmlEscape(scope.cultivo)} | ${htmlEscape(scope.lote)}</span>
                   <strong class="${cls}">${money(t.profit)}</strong>
                   <dl>
                     <div><dt>Ingreso</dt><dd>${money(t.totalIncome)}</dd></div>
@@ -1986,12 +1993,12 @@
     `;
   }
 
-  function visualCropPlanOverview(scopeCrop = "", scopeLot = "") {
-    const rows = filterByScope(state.cultivos || [], scopeCrop, scopeLot);
+  function visualCropPlanOverview(selectedLotKeys) {
+    const rows = (state.cultivos || []).filter((row) => selectedLotKeys.has(lotArchiveKey(row.cultivo, row.lote)));
     if (!rows.length) return "";
     return `
       <section class="partner-crops partner-plans">
-        <h2>${scopeLot ? "Parcela incluida en el reporte" : "Cultivos incluidos en el reporte"}</h2>
+        <h2>Parcelas incluidas en el reporte</h2>
         <div>
           ${rows
             .map(
@@ -2023,8 +2030,56 @@
     window.print();
   }
 
-  function printVisualReport() {
-    renderVisualPdfReport();
+  function updatePartnerPdfSelection() {
+    const count = els.partnerPdfOptions.querySelectorAll('input[name="partner-pdf-lot"]:checked').length;
+    els.partnerPdfGenerate.disabled = count === 0;
+    els.partnerPdfCount.textContent = `${count} ${count === 1 ? "parcela seleccionada" : "parcelas seleccionadas"}`;
+  }
+
+  function renderPartnerPdfOptions(selectedLotKeys) {
+    const scopes = lotScopes();
+    els.partnerPdfOptions.innerHTML = scopes.map((scope) => {
+      const key = lotArchiveKey(scope.cultivo, scope.lote);
+      const status = [];
+      if (isArchivedCrop(scope.cultivo)) status.push("Cultivo archivado");
+      if (isArchivedLot(scope.cultivo, scope.lote)) status.push("Parcela archivada");
+      return `
+        <label class="partner-pdf-option">
+          <input type="checkbox" name="partner-pdf-lot" value="${htmlEscape(key)}" ${selectedLotKeys.has(key) ? "checked" : ""} />
+          <span>
+            <strong>${htmlEscape(scope.lote)}</strong>
+            <small>Cultivo: ${htmlEscape(scope.cultivo)}${status.length ? ` · ${status.join(" · ")}` : ""}</small>
+          </span>
+        </label>
+      `;
+    }).join("") || '<p>No hay parcelas registradas. Asigna una parcela a tus registros antes de generar este reporte.</p>';
+    updatePartnerPdfSelection();
+  }
+
+  function openPartnerPdfDialog() {
+    const selectedLotKeys = new Set();
+    if (currentScopeCrop() && currentScopeLot()) {
+      selectedLotKeys.add(lotArchiveKey(currentScopeCrop(), currentScopeLot()));
+    }
+    els.partnerPdfError.hidden = true;
+    els.partnerPdfError.textContent = "";
+    renderPartnerPdfOptions(selectedLotKeys);
+    if (!els.partnerPdfDialog.open) els.partnerPdfDialog.showModal();
+  }
+
+  function printVisualReport(event) {
+    event.preventDefault();
+    const selectedLotKeys = new Set([...els.partnerPdfOptions.querySelectorAll('input[name="partner-pdf-lot"]:checked')].map((input) => input.value));
+    if (!selectedLotKeys.size) return;
+    const scopes = lotScopes().filter((scope) => selectedLotKeys.has(lotArchiveKey(scope.cultivo, scope.lote)));
+    if (scopes.length !== selectedLotKeys.size) {
+      renderPartnerPdfOptions(selectedLotKeys);
+      els.partnerPdfError.textContent = "Las parcelas disponibles cambiaron. Revisa la lista y confirma de nuevo tu selección.";
+      els.partnerPdfError.hidden = false;
+      return;
+    }
+    els.partnerPdfDialog.close();
+    renderVisualPdfReport(scopes);
     document.body.classList.add("printing-report", "visual-report-mode");
     window.print();
   }
@@ -2194,7 +2249,10 @@
     els.shareApp.addEventListener("click", shareAppData);
     els.importJson.addEventListener("change", (event) => importJson(event.target.files[0]));
     els.print.addEventListener("click", printReport);
-    els.visualPdf.addEventListener("click", printVisualReport);
+    els.visualPdf.addEventListener("click", openPartnerPdfDialog);
+    els.partnerPdfForm.addEventListener("submit", printVisualReport);
+    els.partnerPdfOptions.addEventListener("change", updatePartnerPdfSelection);
+    els.partnerPdfCancel.addEventListener("click", () => els.partnerPdfDialog.close());
     els.restoreSeed.addEventListener("click", restoreSeed);
     els.themeToggle.addEventListener("click", toggleTheme);
     window.addEventListener("afterprint", () => document.body.classList.remove("printing-report", "visual-report-mode"));

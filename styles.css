@@ -1206,6 +1206,108 @@ body.dark-mode tfoot td {
   transform: translateY(0);
 }
 
+.partner-pdf-dialog {
+  width: min(640px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.partner-pdf-dialog::backdrop {
+  background: rgba(12, 26, 30, 0.65);
+}
+
+.partner-pdf-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+
+.partner-pdf-dialog p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.partner-pdf-fieldset {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.partner-pdf-fieldset legend {
+  margin-bottom: 10px;
+  font-weight: 750;
+}
+
+.partner-pdf-options {
+  display: grid;
+  gap: 8px;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.partner-pdf-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.partner-pdf-option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.partner-pdf-option span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.partner-pdf-option strong,
+.partner-pdf-option small {
+  display: block;
+}
+
+.partner-pdf-option small {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.partner-pdf-selection-count {
+  font-weight: 750;
+}
+
+.partner-pdf-dialog .partner-pdf-error {
+  color: var(--rose);
+  font-weight: 750;
+}
+
+.partner-pdf-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.partner-pdf-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .pdf-report {
   display: none;
 }
@@ -1639,6 +1741,7 @@ body.dark-mode tfoot td {
   .section-tabs,
   .filters,
   .panel-actions,
+  .partner-pdf-dialog,
   .crop-archive-toolbar,
   .archived-crops,
   .crop-grid,
