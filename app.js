@@ -1956,7 +1956,7 @@
           </div>
         </section>
 
-        ${visualCropPlanOverview(crop)}
+        ${crop === "TOMATE" ? "" : visualCropPlanOverview(crop)}
         ${visualCropOverview(crop)}
       </article>
     `;
