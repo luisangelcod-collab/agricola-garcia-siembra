@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Agrícola García - Control de siembra y cosechas</title>
-    <link rel="stylesheet" href="styles.css?v=20261207-archive" />
+    <link rel="stylesheet" href="styles.css?v=20261207-lot-archive" />
   </head>
   <body>
     <main class="app-shell">
@@ -123,7 +123,16 @@
         <p>Selecciona una tarjeta para analizar su historial o restaura el cultivo para volver a mostrarlo.</p>
         <div class="crop-grid" id="archived-crop-summary"></div>
       </section>
+      <section class="crop-archive-toolbar" aria-label="Archivo de parcelas">
+        <p>Archiva parcelas de cada cultivo sin borrar registros ni cambiar los totales históricos.</p>
+        <button id="toggle-archived-lots" type="button" aria-expanded="false" aria-controls="archived-lots">Parcelas archivadas (0)</button>
+      </section>
       <section class="lot-grid" id="lot-summary" aria-label="Resumen por parcela"></section>
+      <section id="archived-lots" class="archived-crops" aria-labelledby="archived-lots-title" hidden>
+        <h2 id="archived-lots-title">Parcelas archivadas</h2>
+        <p>Selecciona una tarjeta para analizar su historial o restaura la parcela para volver a mostrarla.</p>
+        <div class="lot-grid" id="archived-lot-summary"></div>
+      </section>
 
       <nav class="section-tabs" aria-label="Secciones del reporte">
         <button class="section-tab" data-section="cultivos" data-tooltip="Da de alta los cultivos de la temporada: tipo, lote, hectareas, fechas y estado." type="button">Cultivos temporada</button>
@@ -463,6 +472,6 @@
     <script src="firebase-config.js"></script>
     <script src="cloud-config.js"></script>
     <script src="seed-data.js"></script>
-    <script src="app.js?v=20261207-archive"></script>
+    <script src="app.js?v=20261207-lot-archive"></script>
   </body>
 </html>
